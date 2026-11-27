@@ -3,46 +3,52 @@ import { useFinanceStore } from '../store/financeStore';
 import type { Transaction, Category } from '../types';
 
 const CATEGORIES: Category[] = [
-  'Comida','Vivienda','Transporte','Ocio','Salud',
-  'Ropa','Educación','Ahorro','Nómina','Freelance','Otros',
+  'Comida', 'Vivienda', 'Transporte', 'Ocio', 'Salud',
+  'Ropa', 'Educación', 'Ahorro', 'Nómina', 'Freelance', 'Subscripciones', 'Otros',
 ];
 
 const fmt = (v: number) =>
-  `€${v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `EUR ${v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const TransactionTable: React.FC = () => {
+interface Props {
+  periodStart?: Date;
+  periodEnd?: Date;
+}
+
+const TransactionTable: React.FC<Props> = ({ periodStart, periodEnd }) => {
   const { transactions, deleteTransaction, updateTransaction } = useFinanceStore();
   const [filter, setFilter] = useState<'all' | 'ingreso' | 'gasto'>('all');
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editData, setEditData] = useState<Partial<Transaction>>({});
 
-  const filtered = transactions
+  const periodFiltered = transactions.filter((t) => {
+    if (!periodStart || !periodEnd) return true;
+    const d = new Date(t.date);
+    return d >= periodStart && d <= periodEnd;
+  });
+
+  const filtered = periodFiltered
     .filter((t) => filter === 'all' || t.type === filter)
     .filter((t) =>
       t.description.toLowerCase().includes(search.toLowerCase()) ||
       t.category.toLowerCase().includes(search.toLowerCase())
     )
-    .slice(0, 20);
+    .slice(0, 50);
 
   const startEdit = (t: Transaction) => {
     setEditingId(t.id);
     setEditData({ ...t });
   };
-
-  const cancelEdit = () => {
-    setEditingId(null);
-    setEditData({});
-  };
-
+  const cancelEdit = () => { setEditingId(null); setEditData({}); };
   const saveEdit = () => {
-    if (!editingId || !editData) return;
+    if (!editingId) return;
     updateTransaction(editingId, editData);
     setEditingId(null);
     setEditData({});
   };
 
-  const inputStyle = {
+  const inputStyle: React.CSSProperties = {
     background: '#0a0a0a',
     border: '1px solid #6c63ff',
     color: '#fff',
@@ -55,10 +61,9 @@ const TransactionTable: React.FC = () => {
 
   return (
     <div className="glass-card p-5">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <h3 className="text-sm font-semibold" style={{ color: '#a0a0b0' }}>
-          📋 Transacciones Recientes
+          Transacciones Recientes
         </h3>
         <div className="flex gap-2 flex-wrap">
           <input
@@ -70,28 +75,24 @@ const TransactionTable: React.FC = () => {
             style={{ background: '#0a0a0a', border: '1px solid #2d2d4e', color: '#e0e0e0', width: '140px' }}
           />
           {(['all', 'ingreso', 'gasto'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
+            <button key={f} onClick={() => setFilter(f)}
               className="text-xs px-3 py-1.5 rounded-lg font-medium transition-all"
               style={{
                 background: filter === f ? '#6c63ff' : '#1a1a2e',
                 color: filter === f ? '#fff' : '#a0a0b0',
                 border: `1px solid ${filter === f ? '#6c63ff' : '#2d2d4e'}`,
-              }}
-            >
-              {f === 'all' ? 'Todo' : f === 'ingreso' ? '📈 Ingresos' : '📉 Gastos'}
+              }}>
+              {f === 'all' ? 'Todo' : f === 'ingreso' ? 'Ingresos' : 'Gastos'}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr style={{ borderBottom: '1px solid #2d2d4e' }}>
-              {['Fecha', 'Descripción', 'Categoría', 'Importe', 'Acciones'].map((h) => (
+              {['Fecha', 'Descripcion', 'Categoria', 'Importe', 'Acciones'].map((h) => (
                 <th key={h} className="text-left pb-2 pr-4 text-xs font-medium"
                   style={{ color: '#a0a0b0' }}>{h}</th>
               ))}
@@ -100,78 +101,55 @@ const TransactionTable: React.FC = () => {
           <tbody>
             {filtered.map((t: Transaction) =>
               editingId === t.id ? (
-                // ── Fila en modo edición ──────────────────────────
                 <tr key={t.id} style={{ borderBottom: '1px solid #2d2d4e', background: '#1a1a2e' }}>
-                  {/* Fecha */}
                   <td className="py-2 pr-3">
-                    <input
-                      type="date"
-                      value={editData.date ?? t.date}
+                    <input type="date" value={editData.date ?? t.date}
                       onChange={(e) => setEditData((d) => ({ ...d, date: e.target.value }))}
-                      style={{ ...inputStyle, width: '120px' }}
-                    />
+                      style={{ ...inputStyle, width: '120px' }} />
                   </td>
-                  {/* Descripción */}
                   <td className="py-2 pr-3">
-                    <input
-                      type="text"
-                      value={editData.description ?? t.description}
+                    <input type="text" value={editData.description ?? t.description}
                       onChange={(e) => setEditData((d) => ({ ...d, description: e.target.value }))}
-                      style={inputStyle}
-                    />
+                      style={inputStyle} />
                   </td>
-                  {/* Categoría */}
                   <td className="py-2 pr-3">
-                    <select
-                      value={editData.category ?? t.category}
+                    <select value={editData.category ?? t.category}
                       onChange={(e) => setEditData((d) => ({ ...d, category: e.target.value as Category }))}
-                      style={inputStyle}
-                    >
+                      style={inputStyle}>
                       {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </td>
-                  {/* Importe */}
                   <td className="py-2 pr-3">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                    <input type="number" min="0" step="0.01"
                       value={editData.amount ?? t.amount}
                       onChange={(e) => setEditData((d) => ({ ...d, amount: parseFloat(e.target.value) }))}
-                      style={{ ...inputStyle, width: '90px' }}
-                    />
+                      style={{ ...inputStyle, width: '90px' }} />
                   </td>
-                  {/* Botones */}
                   <td className="py-2">
                     <div className="flex gap-1">
-                      <button
-                        onClick={saveEdit}
-                        style={{
-                          fontSize: '12px', padding: '3px 8px', borderRadius: '6px',
-                          background: '#00d4aa22', border: '1px solid #00d4aa55',
-                          color: '#00d4aa', cursor: 'pointer', fontWeight: 700,
-                        }}
-                      >✓</button>
-                      <button
-                        onClick={cancelEdit}
-                        style={{
-                          fontSize: '12px', padding: '3px 8px', borderRadius: '6px',
-                          background: '#ff475722', border: '1px solid #ff475744',
-                          color: '#ff4757', cursor: 'pointer', fontWeight: 700,
-                        }}
-                      >✕</button>
+                      <button onClick={saveEdit} style={{
+                        fontSize: '12px', padding: '3px 8px', borderRadius: '6px',
+                        background: '#00d4aa22', border: '1px solid #00d4aa55',
+                        color: '#00d4aa', cursor: 'pointer', fontWeight: 700 }}>OK</button>
+                      <button onClick={cancelEdit} style={{
+                        fontSize: '12px', padding: '3px 8px', borderRadius: '6px',
+                        background: '#ff475722', border: '1px solid #ff475744',
+                        color: '#ff4757', cursor: 'pointer', fontWeight: 700 }}>X</button>
                     </div>
                   </td>
                 </tr>
               ) : (
-                // ── Fila normal ───────────────────────────────────
-                <tr key={t.id}
-                  className="transition-colors hover:bg-white/5"
+                <tr key={t.id} className="transition-colors hover:bg-white/5"
                   style={{ borderBottom: '1px solid #1a1a2e' }}>
                   <td className="py-2.5 pr-4 text-xs" style={{ color: '#a0a0b0' }}>
                     {new Date(t.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
                   </td>
-                  <td className="py-2.5 pr-4 font-medium text-white">{t.description}</td>
+                  <td className="py-2.5 pr-4 font-medium text-white">
+                    {t.description}
+                    {t.recurringId && (
+                      <span className="ml-1 text-xs" style={{ color: '#6c63ff' }}>R</span>
+                    )}
+                  </td>
                   <td className="py-2.5 pr-4">
                     <span className="text-xs px-2 py-0.5 rounded-full"
                       style={{ background: '#2d2d4e', color: '#a0a0b0' }}>
@@ -184,18 +162,12 @@ const TransactionTable: React.FC = () => {
                   </td>
                   <td className="py-2.5">
                     <div className="flex gap-1">
-                      <button
-                        onClick={() => startEdit(t)}
+                      <button onClick={() => startEdit(t)}
                         className="text-xs px-2 py-1 rounded-lg transition-all hover:opacity-100 opacity-50"
-                        style={{ background: '#6c63ff22', color: '#6c63ff' }}
-                        title="Editar"
-                      >✏️</button>
-                      <button
-                        onClick={() => deleteTransaction(t.id)}
+                        style={{ background: '#6c63ff22', color: '#6c63ff' }}>Edit</button>
+                      <button onClick={() => deleteTransaction(t.id)}
                         className="text-xs px-2 py-1 rounded-lg transition-all hover:opacity-100 opacity-40"
-                        style={{ background: '#ff475722', color: '#ff4757' }}
-                        title="Eliminar"
-                      >✕</button>
+                        style={{ background: '#ff475722', color: '#ff4757' }}>Del</button>
                     </div>
                   </td>
                 </tr>
@@ -204,7 +176,7 @@ const TransactionTable: React.FC = () => {
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 text-center text-sm" style={{ color: '#a0a0b0' }}>
-                  No hay transacciones 🔍
+                  No hay transacciones en este periodo
                 </td>
               </tr>
             )}

@@ -7,16 +7,20 @@ const CATEGORIES: Category[] = [
   'Ropa','Educación','Ahorro','Nómina','Freelance','Subscripciones','Otros',
 ];
 
-interface Props { onClose: () => void; }
+interface Props {
+  onClose: () => void;
+}
 
 const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
-  const addTransaction = useFinanceStore((s) => s.addTransaction);
+  const { addTransaction, addRecurring } = useFinanceStore();
   const [form, setForm] = useState({
     description: '',
     amount: '',
     category: 'Otros' as Category,
     type: 'gasto' as TransactionType,
     date: new Date().toISOString().slice(0, 10),
+    isRecurring: false,
+    dayOfMonth: new Date().getDate(),
   });
   const [error, setError] = useState('');
 
@@ -26,6 +30,18 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
     if (!form.amount || isNaN(Number(form.amount)) || Number(form.amount) <= 0)
       return setError('Importe inválido');
 
+    if (form.isRecurring) {
+      addRecurring({
+        description: form.description.trim(),
+        amount: Number(form.amount),
+        category: form.category,
+        type: form.type,
+        dayOfMonth: form.dayOfMonth,
+        active: true,
+        lastGenerated: new Date().toISOString().slice(0, 7),
+      });
+    }
+
     addTransaction({
       description: form.description.trim(),
       amount: Number(form.amount),
@@ -33,10 +49,11 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
       type: form.type,
       date: form.date,
     });
+
     onClose();
   };
 
-  const inputStyle = {
+  const inp: React.CSSProperties = {
     background: '#0a0a0a',
     border: '1px solid #2d2d4e',
     color: '#e0e0e0',
@@ -48,16 +65,20 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
-      onClick={onClose}>
-      <div className="glass-card p-6 w-full max-w-md fade-in"
-        onClick={(e) => e.stopPropagation()}>
-
+    <div
+      className="fixed inset-0 flex items-center justify-center p-4"
+      style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)', zIndex: 2000 }}
+      onClick={onClose}
+    >
+      <div
+        className="glass-card p-6 w-full max-w-md fade-in"
+        style={{ zIndex: 2001, maxHeight: '90vh', overflowY: 'auto' }}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-white">➕ Nueva Transacción</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-white text-xl">✕</button>
+          <button onClick={onClose} className="text-gray-400 hover:text-white text-xl leading-none">✕</button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -69,14 +90,11 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
                 className="flex-1 py-2 rounded-lg text-sm font-semibold transition-all"
                 style={{
                   background: form.type === t
-                    ? (t === 'ingreso' ? '#00d4aa22' : '#ff475722')
-                    : '#1a1a2e',
+                    ? (t === 'ingreso' ? '#00d4aa22' : '#ff475722') : '#1a1a2e',
                   border: `1px solid ${form.type === t
-                    ? (t === 'ingreso' ? '#00d4aa' : '#ff4757')
-                    : '#2d2d4e'}`,
+                    ? (t === 'ingreso' ? '#00d4aa' : '#ff4757') : '#2d2d4e'}`,
                   color: form.type === t
-                    ? (t === 'ingreso' ? '#00d4aa' : '#ff4757')
-                    : '#a0a0b0',
+                    ? (t === 'ingreso' ? '#00d4aa' : '#ff4757') : '#a0a0b0',
                 }}>
                 {t === 'ingreso' ? '📈 Ingreso' : '📉 Gasto'}
               </button>
@@ -88,7 +106,7 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
             <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
               Descripción
             </label>
-            <input style={inputStyle} placeholder="Ej: Mercadona, Nómina..."
+            <input style={inp} placeholder="Ej: Mercadona, Nómina..."
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
           </div>
@@ -98,8 +116,7 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
             <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
               Importe (€)
             </label>
-            <input style={inputStyle} type="number" min="0.01" step="0.01"
-              placeholder="0.00"
+            <input style={inp} type="number" min="0.01" step="0.01" placeholder="0.00"
               value={form.amount}
               onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
           </div>
@@ -107,24 +124,56 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
           {/* Categoría + Fecha */}
           <div className="flex gap-3">
             <div className="flex-1">
-              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
-                Categoría
-              </label>
-              <select style={inputStyle}
-                value={form.category}
+              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Categoría</label>
+              <select style={inp} value={form.category}
                 onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as Category }))}>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className="flex-1">
-              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
-                Fecha
-              </label>
-              <input style={inputStyle} type="date"
-                value={form.date}
+              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Fecha</label>
+              <input style={inp} type="date" value={form.date}
                 onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
             </div>
           </div>
+
+          {/* Toggle recurrente */}
+          <div
+            className="flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all"
+            style={{
+              background: form.isRecurring ? '#6c63ff15' : '#1a1a2e',
+              border: `1px solid ${form.isRecurring ? '#6c63ff66' : '#2d2d4e'}`,
+            }}
+            onClick={() => setForm((f) => ({ ...f, isRecurring: !f.isRecurring }))}
+          >
+            <div>
+              <p className="text-sm font-medium text-white">🔁 Fijo mensual</p>
+              <p className="text-xs mt-0.5" style={{ color: '#a0a0b0' }}>
+                Se generará automáticamente cada mes
+              </p>
+            </div>
+            <div
+              className="w-10 h-6 rounded-full transition-all relative flex-shrink-0"
+              style={{ background: form.isRecurring ? '#6c63ff' : '#2d2d4e' }}
+            >
+              <div
+                className="absolute top-1 w-4 h-4 rounded-full bg-white transition-all"
+                style={{ left: form.isRecurring ? '22px' : '4px' }}
+              />
+            </div>
+          </div>
+
+          {/* Día del mes (solo si recurrente) */}
+          {form.isRecurring && (
+            <div>
+              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
+                ¿Qué día del mes se genera? (ej: 27 para nómina)
+              </label>
+              <input style={inp} type="number" min="1" max="31"
+                value={form.dayOfMonth}
+                onChange={(e) => setForm((f) => ({ ...f, dayOfMonth: Number(e.target.value) }))} />
+            </div>
+          )}
 
           {error && <p className="text-xs" style={{ color: '#ff4757' }}>⚠️ {error}</p>}
 

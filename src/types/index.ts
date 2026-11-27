@@ -1,51 +1,44 @@
 export type TransactionType = 'ingreso' | 'gasto';
 
 export type Category =
-  | 'Comida'
-  | 'Vivienda'
-  | 'Transporte'
-  | 'Ocio'
-  | 'Salud'
-  | 'Ropa'
-  | 'Educación'
-  | 'Ahorro'
-  | 'Nómina'
-  | 'Freelance'
-  | 'Subscripciones'
-  | 'Otros';
+  | 'Comida' | 'Vivienda' | 'Transporte' | 'Ocio' | 'Salud'
+  | 'Ropa' | 'Educación' | 'Ahorro' | 'Nómina' | 'Freelance'
+  | 'Subscripciones' | 'Otros';
 
 export interface Transaction {
   id: string;
-  date: string;           // ISO string: "2026-11-27"
+  date: string;
   description: string;
   category: Category;
-  amount: number;         // siempre positivo
+  amount: number;
   type: TransactionType;
+  recurringId?: string;
 }
 
-export interface KPIData {
-  totalIngresos: number;
-  totalGastos: number;
-  balance: number;
-  ahorroPct: number;
+export interface RecurringItem {
+  id: string;
+  description: string;
+  amount: number;
+  category: Category;
+  type: TransactionType;
+  dayOfMonth: number;
+  active: boolean;
+  lastGenerated?: string;
 }
 
-export interface ChatMessage {
+export interface Message {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: string;
 }
 
-export interface GroqModel {
-  id: string;
-  label: string;
-  badge: string;
+export type PeriodMode = 'month' | 'payroll' | 'year';
+
+export interface PeriodConfig {
+  mode: PeriodMode;
+  payrollDay: number;
 }
-// Alias para el store y el chatbot
-export interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: string;   // ISO string (el store usa string, no Date)
-}
+
+// Alias para compatibilidad con ChatMessage si lo usas en otro sitio
+export type ChatMessage = Message;
