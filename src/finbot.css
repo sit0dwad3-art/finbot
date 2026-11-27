@@ -1,0 +1,63 @@
+/* ── Reset para FinBot ────────────────────────────────────── */
+#finbot-root {
+  background-color: #0a0a0a;
+  color: #e0e0e0;
+  font-family: 'Inter', system-ui, sans-serif;
+  min-height: 100svh;
+  width: 100%;
+}
+
+/* Override del template de Vite */
+body {
+  background-color: #0a0a0a !important;
+  margin: 0 !important;
+}
+
+#root {
+  width: 100% !important;
+  max-width: 100% !important;
+  border-inline: none !important;
+  text-align: left !important;
+  background-color: #0a0a0a;
+}
+
+/* ── Scrollbar ────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #1a1a2e; }
+::-webkit-scrollbar-thumb { background: #6c63ff; border-radius: 3px; }
+
+/* ── Utilidades glass ─────────────────────────────────────── */
+.glass-card {
+  background: rgba(26, 26, 46, 0.85);
+  backdrop-filter: blur(10px);
+  border: 1px solid #2d2d4e;
+  border-radius: 12px;
+}
+
+.neon-border {
+  border: 1px solid #6c63ff;
+  box-shadow: 0 0 10px rgba(108, 99, 255, 0.3);
+}
+
+.positive-glow { box-shadow: 0 0 10px rgba(0, 212, 170, 0.2); }
+.negative-glow { box-shadow: 0 0 10px rgba(255, 71, 87, 0.2);  }
+
+/* ── Animaciones ──────────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+.fade-in { animation: fadeIn 0.3s ease forwards; }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+.pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+
+/* ── Tipografía base ──────────────────────────────────────── */
+h1, h2, h3, h4 {
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}

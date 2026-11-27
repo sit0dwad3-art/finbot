@@ -1,0 +1,190 @@
+================================================================
+FINBOT IA — DOCUMENTO DE STATUS Y FLUJO DEL PROYECTO
+Fecha: 27 de noviembre de 2026 | 16:47h (Europe/Madrid)
+================================================================
+
+── DESCRIPCIÓN GENERAL ─────────────────────────────────────────
+App web de finanzas personales con dashboard oscuro estilo Power BI
+y chatbot de IA integrado (Groq API).
+
+Stack: Vite + React + TypeScript + Zustand + Recharts + Tailwind CSS
+Ruta local: C:\Users\tyron\finbot
+URL dev:    http://localhost:5173/
+Despliegue: Vercel (pendiente)
+Repo:       GitHub (pendiente)
+Moneda:     Euros (€)
+
+================================================================
+ESTRUCTURA DE ARCHIVOS
+================================================================
+
+src/
+├── assets/
+│   ├── financeloco.png         ← icono personalizado del bot ✅
+│   ├── hero.png
+│   ├── react.svg
+│   └── vite.svg
+├── components/
+│   ├── Navbar.tsx              ✅
+│   ├── KPICard.tsx             ✅
+│   ├── Charts.tsx              ✅ (LineChart + PieChart)
+│   ├── TransactionTable.tsx    ✅ (con editar + borrar)
+│   ├── AddTransactionModal.tsx ✅
+│   ├── ChatBot.tsx             ✅ (fijo esquina, imagen custom)
+│   └── Onboarding.tsx          ✅ (3 pasos, persiste en localStorage)
+├── data/
+│   └── mockData.ts             ✅ (vacío + GROQ_MODELS + CATEGORY_COLORS)
+├── hooks/
+│   └── useGroq.ts              ✅ (Groq SDK, contexto financiero)
+├── store/
+│   └── financeStore.ts         ✅ (Zustand + persist localStorage)
+├── types/
+│   └── index.ts                ✅ (Transaction, Message, KPIData, etc.)
+├── App.tsx                     ✅ (guard onboarding + dashboard)
+├── main.tsx                    ✅
+├── index.css                   ✅
+└── finbot.css                  ✅
+
+================================================================
+FUNCIONALIDADES IMPLEMENTADAS ✅
+================================================================
+
+[ONBOARDING]
+- Pantalla de bienvenida al primer acceso (3 pasos)
+  · Paso 1: Nombre del usuario
+  · Paso 2: Ingreso mensual neto (€)
+  · Paso 3: Objetivo de ahorro mensual (€)
+- Datos guardados en localStorage via Zustand persist
+- Flag onboardingDone controla si mostrar dashboard o bienvenida
+- Saludo personalizado en dashboard: "👋 Hola, [nombre]"
+
+[DASHBOARD]
+- KPI Cards (4): Total Ingresos, Total Gastos, Balance, Tasa de Ahorro
+- Gráfico de líneas: Evolución mensual ingresos vs gastos
+- Gráfico de dona: Gastos por categoría con colores por tipo
+- Tabla de transacciones recientes (últimas 20)
+
+[TRANSACCIONES]
+- Añadir: modal con campos tipo, descripción, importe, categoría, fecha
+- Editar: fila inline editable (✏️) con guardar/cancelar
+- Borrar: botón (✕) con eliminación inmediata
+- Filtros: Todo / Ingresos / Gastos
+- Búsqueda: por descripción o categoría
+- Persistencia: localStorage automático
+
+[CHATBOT FINBOT IA]
+- FAB fijo en esquina inferior derecha (no sigue cursor)
+- Imagen personalizada: financeloco.png (FAB + header + mensajes)
+- Panel arrastrable (drag por header)
+- Preguntas rápidas predefinidas (5 opciones)
+- Contexto financiero: el bot conoce las transacciones del usuario
+- Responde en español con tono cercano y humorístico
+- Selector de modelo Groq en el header
+- Botón limpiar historial 🗑️
+- zIndex: 1000 (no tapa modales)
+
+[PERSISTENCIA]
+- Motor: Zustand + middleware persist
+- Clave localStorage: "finbot-storage"
+- Persiste: profile, transactions, selectedModel
+- NO persiste: messages (se resetean al recargar)
+
+================================================================
+CONFIGURACIÓN GROQ / IA
+================================================================
+
+Archivo:  .env.local
+Variable: VITE_GROQ_API_KEY=tu_clave_aqui
+SDK:      groq-sdk con dangerouslyAllowBrowser: true
+
+Modelos disponibles:
+- openai/gpt-oss-20b   ⚡ (predeterminado)
+- openai/gpt-oss-120b  🧠
+
+⚠️  ADVERTENCIA DE SEGURIDAD:
+La clave API está expuesta en el cliente (browser).
+Para producción → mover a backend o función serverless (Vercel Functions).
+
+================================================================
+CATEGORÍAS DISPONIBLES
+================================================================
+
+Gastos:   Comida, Vivienda, Transporte, Ocio, Salud, Ropa, Educación, Otros
+Ingresos: Nómina, Freelance, Ahorro, Otros
+
+Colores asignados por categoría en CATEGORY_COLORS (mockData.ts)
+
+================================================================
+TIPOS DEFINIDOS (src/types/index.ts)
+================================================================
+
+- TransactionType:  'ingreso' | 'gasto'
+- Category:         union de 11 categorías
+- Transaction:      id, date, description, category, amount, type
+- KPIData:          totalIngresos, totalGastos, balance, ahorroPct
+- ChatMessage:      id, role, content, timestamp (string)
+- Message:          id, role, content, timestamp (string) ← usado en store
+- GroqModel:        id, label, badge
+
+================================================================
+STORE — ACCIONES DISPONIBLES (financeStore.ts)
+================================================================
+
+PERFIL:
+- setProfile(data)          → actualiza campos del perfil
+- completeOnboarding()      → marca onboardingDone: true
+
+TRANSACCIONES:
+- addTransaction(t)         → añade con id autogenerado
+- deleteTransaction(id)     → elimina por id
+- updateTransaction(id, data) → edita campos de una transacción ✅ NUEVO
+
+CHAT:
+- addMessage(msg)           → añade mensaje al historial
+- clearMessages()           → limpia historial
+- toggleChat()              → abre/cierra panel
+
+MODELO:
+- setSelectedModel(model)   → cambia modelo Groq activo
+
+================================================================
+PENDIENTE / PRÓXIMAS FUNCIONALIDADES
+================================================================
+
+PRIORIDAD ALTA:
+[ ] Mover API key a backend / Vercel Function (seguridad producción)
+[ ] Subir a GitHub (repositorio)
+[ ] Desplegar en Vercel
+
+PRIORIDAD MEDIA:
+[ ] Importación de transacciones desde CSV
+[ ] Página de configuración / Settings
+    - Editar perfil (nombre, sueldo, objetivo ahorro)
+    - Botón "Resetear app" (borrar localStorage)
+    - Cambiar moneda
+[ ] Filtro por rango de fechas en la tabla
+[ ] Paginación en tabla (actualmente muestra máx. 20)
+[ ] Exportar transacciones a CSV / Excel
+
+PRIORIDAD BAJA / IDEAS:
+[ ] Modo claro (light mode)
+[ ] Notificaciones / alertas si se supera presupuesto
+[ ] Presupuesto mensual por categoría
+[ ] Gráfico de evolución del ahorro acumulado
+[ ] PWA (instalar como app en móvil)
+[ ] Multiusuario / sincronización en la nube
+
+================================================================
+NOTAS TÉCNICAS
+================================================================
+
+- CSS: se usa finbot.css + index.css importados desde main.tsx
+  (no se modifica el template de Vite)
+- Clase "glass-card" definida en finbot.css para tarjetas
+- Tailwind CSS para utilidades de layout
+- No se usa react-router (app de una sola página)
+- crypto.randomUUID() para IDs de transacciones y mensajes
+
+================================================================
+FIN DEL DOCUMENTO
+================================================================
