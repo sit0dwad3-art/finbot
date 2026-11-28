@@ -15,7 +15,7 @@ const QUICK_QUESTIONS = [
 const ChatBot: React.FC = () => {
   const { isChatOpen, toggleChat, messages, clearMessages, selectedModel, setSelectedModel } =
     useFinanceStore();
-  const { sendMessage, isLoading } = useGroq();
+  const { sendMessage, isLoading, lastTokens, sessionTokens } = useGroq();
   const [input, setInput] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -261,6 +261,10 @@ const ChatBot: React.FC = () => {
                 transition: 'opacity 0.2s',
               }}
             >➤</button>
+          </div>
+          {/* Contador de tokens */}
+          <div style={{ padding: '0 16px 8px', fontSize: '10px', color: '#6b6b80', textAlign: 'right' }}>
+            🔢 Último: {lastTokens} tokens · Sesión: {sessionTokens}
           </div>
         </div>
       )}
