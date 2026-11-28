@@ -4,7 +4,6 @@ import type { Category, TransactionType, RecurringItem } from '../types';
 import BackfillSelector, { resolveStartMonth } from './BackfillSelector';
 import type { BackfillMode } from './BackfillSelector';
 
-
 const CATEGORIES: Category[] = [
   'Comida', 'Vivienda', 'Transporte', 'Ocio', 'Salud',
   'Ropa', 'Educación', 'Ahorro', 'Nómina', 'Freelance', 'Subscripciones', 'Otros',
@@ -23,13 +22,18 @@ const emptyForm = {
 };
 
 const RecurringManager: React.FC<Props> = ({ onClose }) => {
-  const { recurringItems, addRecurringWithBackfill, updateRecurring, deleteRecurring } = useFinanceStore();
+  const {
+    recurringItems, addRecurringWithBackfill, updateRecurring,
+    deleteRecurring, deleteRecurringWithTransactions,
+  } = useFinanceStore();
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState('');
   const [backfillMode, setBackfillMode] = useState<BackfillMode>('current');
   const [customMonth, setCustomMonth] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const inp: React.CSSProperties = {
     background: '#0a0a0a',
@@ -71,18 +75,18 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
         dayOfMonth: form.dayOfMonth,
       });
     } else {
-    if (backfillMode === 'custom' && !customMonth) return setError('Elige el mes de inicio');
-    addRecurringWithBackfill(
+      if (backfillMode === 'custom' && !customMonth) return setError('Elige el mes de inicio');
+      addRecurringWithBackfill(
         {
-        description: form.description.trim(),
-        amount: Number(form.amount),
-        category: form.category,
-        type: form.type,
-        dayOfMonth: form.dayOfMonth,
-        active: true,
+          description: form.description.trim(),
+          amount: Number(form.amount),
+          category: form.category,
+          type: form.type,
+          dayOfMonth: Math.min(Math.max(form.dayOfMonth, 1), 31),
+          active: true,
         },
         resolveStartMonth(backfillMode, customMonth)
-    );
+      );
     }
 
     setForm(emptyForm);
@@ -97,15 +101,24 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
     setError('');
   };
 
+  const miniBtn = (bg: string, color: string): React.CSSProperties => ({
+    fontSize: '12px', padding: '3px 7px', borderRadius: '6px',
+    background: bg, color, border: 'none', cursor: 'pointer',
+  });
+
   return (
     <div
-      className="fixed inset-0 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)', zIndex: 2000 }}
+      style={{
+        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '16px', background: 'rgba(0,0,0,0.75)',
+        backdropFilter: 'blur(6px)', zIndex: 2000,
+      }}
       onClick={onClose}
     >
       <div
-        className="glass-card p-6 w-full max-w-lg fade-in"
-        style={{ zIndex: 2001, maxHeight: '90vh', overflowY: 'auto' }}
+        className="glass-card p-6"
+        style={{ width: '100%', maxWidth: '512px', maxHeight: '90vh', overflowY: 'auto', zIndex: 2001 }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -113,7 +126,7 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
           <div>
             <h2 className="text-lg font-bold text-white">🔁 Gastos e Ingresos Fijos</h2>
             <p className="text-xs mt-0.5" style={{ color: '#a0a0b0' }}>
-              Se generan automaticamente cada mes
+              Se generan automáticamente cada mes
             </p>
           </div>
           <button
@@ -126,57 +139,75 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
         <div className="flex flex-col gap-2 mb-4">
           {recurringItems.length === 0 && !showForm && (
             <p className="text-sm text-center py-6" style={{ color: '#a0a0b0' }}>
-              No tienes fijos configurados aun 💡
+              No tienes fijos configurados aún 💡
             </p>
           )}
           {recurringItems.map((r) => (
             <div
               key={r.id}
-              className="flex items-center justify-between p-3 rounded-xl"
+              className="p-3 rounded-xl"
               style={{ background: '#1a1a2e', border: '1px solid #2d2d4e' }}
             >
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-8 h-5 rounded-full cursor-pointer relative transition-all flex-shrink-0"
-                  style={{ background: r.active ? '#6c63ff' : '#2d2d4e' }}
-                  onClick={() => updateRecurring(r.id, { active: !r.active })}
-                >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
                   <div
-                    className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all"
-                    style={{ left: r.active ? '14px' : '2px' }}
-                  />
+                    className="w-8 h-5 rounded-full cursor-pointer relative transition-all flex-shrink-0"
+                    style={{ background: r.active ? '#6c63ff' : '#2d2d4e' }}
+                    onClick={() => updateRecurring(r.id, { active: !r.active })}
+                  >
+                    <div
+                      className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all"
+                      style={{ left: r.active ? '14px' : '2px' }}
+                    />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-white">{r.description}</p>
+                    <p className="text-xs" style={{ color: '#a0a0b0' }}>
+                      {r.type === 'ingreso' ? '📈' : '📉'} {r.category} · día {r.dayOfMonth}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-white">{r.description}</p>
-                  <p className="text-xs" style={{ color: '#a0a0b0' }}>
-                    {r.type === 'ingreso' ? '📈' : '📉'} {r.category} · dia {r.dayOfMonth}
-                  </p>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="text-sm font-semibold"
+                    style={{ color: r.type === 'ingreso' ? '#00d4aa' : '#ff4757' }}
+                  >
+                    {r.type === 'ingreso' ? '+' : '-'}{fmtAmount(r.amount)}
+                  </span>
+                  <button style={miniBtn('#6c63ff22', '#6c63ff')} onClick={() => startEdit(r)}>✏️</button>
+                  <button
+                    style={miniBtn('#ff475722', '#ff4757')}
+                    onClick={() => setDeletingId(deletingId === r.id ? null : r.id)}
+                  >✕</button>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-sm font-semibold"
-                  style={{ color: r.type === 'ingreso' ? '#00d4aa' : '#ff4757' }}
+
+              {/* Confirmación de borrado */}
+              {deletingId === r.id && (
+                <div
+                  className="mt-3 p-3 rounded-lg flex flex-col gap-2"
+                  style={{ background: '#12121f', border: '1px solid #ff475755' }}
                 >
-                  {r.type === 'ingreso' ? '+' : '-'}{fmtAmount(r.amount)}
-                </span>
-                <button
-                  onClick={() => startEdit(r)}
-                  style={{
-                    fontSize: '12px', padding: '3px 7px', borderRadius: '6px',
-                    background: '#6c63ff22', color: '#6c63ff',
-                    border: 'none', cursor: 'pointer',
-                  }}
-                >✏️</button>
-                <button
-                  onClick={() => deleteRecurring(r.id)}
-                  style={{
-                    fontSize: '12px', padding: '3px 7px', borderRadius: '6px',
-                    background: '#ff475722', color: '#ff4757',
-                    border: 'none', cursor: 'pointer',
-                  }}
-                >✕</button>
-              </div>
+                  <p className="text-xs text-white">¿Cómo quieres borrar "{r.description}"?</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      style={miniBtn('#ffa50222', '#ffa502')}
+                      onClick={() => { deleteRecurring(r.id); setDeletingId(null); }}
+                    >
+                      Solo el fijo (conservar movimientos)
+                    </button>
+                    <button
+                      style={miniBtn('#ff475733', '#ff4757')}
+                      onClick={() => { deleteRecurringWithTransactions(r.id); setDeletingId(null); }}
+                    >
+                      Fijo y sus movimientos
+                    </button>
+                    <button style={miniBtn('#2d2d4e', '#a0a0b0')} onClick={() => setDeletingId(null)}>
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -214,23 +245,23 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
 
             <input
               style={inp}
-              placeholder="Descripcion (ej: Alquiler, Netflix...)"
+              placeholder="Descripción (ej: Alquiler, Netflix...)"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             />
 
             <div className="flex gap-2">
               <input
-                style={{ ...inp, flex: '1' } as React.CSSProperties}
+                style={{ ...inp, flex: '1' }}
                 type="number" min="0.01" step="0.01"
-                placeholder="Importe EUR"
+                placeholder="Importe €"
                 value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
               />
               <input
                 style={{ ...inp, width: '80px' }}
                 type="number" min="1" max="31"
-                placeholder="Dia"
+                placeholder="Día"
                 value={form.dayOfMonth}
                 onChange={(e) => setForm((f) => ({ ...f, dayOfMonth: Number(e.target.value) }))}
               />
@@ -243,13 +274,15 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
             >
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+
             {!editingId && (
-            <BackfillSelector
+              <BackfillSelector
                 mode={backfillMode}
                 custom={customMonth}
                 onModeChange={setBackfillMode}
                 onCustomChange={setCustomMonth}
-            />
+                amount={Number(form.amount)}
+              />
             )}
 
             {error && (

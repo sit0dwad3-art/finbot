@@ -28,6 +28,7 @@ interface FinanceStore {
   ) => void;
   updateRecurring: (id: string, data: Partial<RecurringItem>) => void;
   deleteRecurring: (id: string) => void;
+  deleteRecurringWithTransactions: (id: string) => void;
   generateRecurring: () => void;
 
   periodConfig: PeriodConfig;
@@ -150,6 +151,12 @@ export const useFinanceStore = create<FinanceStore>()(
         set((s) => ({
           recurringItems: s.recurringItems.filter((r) => r.id !== id),
         })),
+        deleteRecurringWithTransactions: (id) =>
+        set((s) => ({
+          recurringItems: s.recurringItems.filter((r) => r.id !== id),
+          transactions: s.transactions.filter((t) => t.recurringId !== id),
+        })),
+
 
       // Recupera meses pendientes desde lastGenerated hasta el mes actual
       generateRecurring: () => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useFinanceStore } from '../store/financeStore';
 import type { Category, TransactionType } from '../types';
 import BackfillSelector, { resolveStartMonth } from './BackfillSelector';
@@ -32,9 +32,12 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
   const [backfillMode, setBackfillMode] = useState<BackfillMode>('current');
   const [customMonth, setCustomMonth] = useState('');
   const [error, setError] = useState('');
+  const [addedCount, setAddedCount] = useState(0);
+  const [lastAdded, setLastAdded] = useState('');
+  const descRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = (keepOpen: boolean) => {
+    setError('');
     if (!form.description.trim()) return setError('Añade una descripción');
     if (!form.amount || isNaN(Number(form.amount)) || Number(form.amount) <= 0)
       return setError('Importe inválido');
@@ -63,7 +66,17 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
       });
     }
 
-    onClose();
+    if (!keepOpen) return onClose();
+
+    setAddedCount((c) => c + 1);
+    setLastAdded(`${form.description.trim()} (${form.type === 'ingreso' ? '+' : '-'}€${form.amount})`);
+    setForm((f) => ({ ...f, description: '', amount: '' }));
+    setTimeout(() => descRef.current?.focus(), 0);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save(true); // Enter = guardar y añadir otra
   };
 
   const inp: React.CSSProperties = {
@@ -77,21 +90,42 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
     outline: 'none',
   };
 
+  const overlay: React.CSSProperties = {
+    position: 'fixed',
+    top: 0, left: 0, right: 0, bottom: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '16px',
+    background: 'rgba(0,0,0,0.75)',
+    backdropFilter: 'blur(6px)',
+    zIndex: 2000,
+  };
+
+  const panel: React.CSSProperties = {
+    width: '100%',
+    maxWidth: '448px',
+    maxHeight: '90vh',
+    overflowY: 'auto',
+    zIndex: 2001,
+  };
+
   return (
-    <div
-      className="fixed inset-0 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)', zIndex: 2000 }}
-      onClick={onClose}
-    >
-      <div
-        className="glass-card p-6 w-full max-w-md fade-in"
-        style={{ zIndex: 2001, maxHeight: '90vh', overflowY: 'auto' }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div style={overlay} onClick={onClose}>
+      <div className="glass-card p-6" style={panel} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-white">➕ Nueva Transacción</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-white text-xl leading-none">✕</button>
         </div>
+
+        {addedCount > 0 && (
+          <div
+            className="text-xs p-2 rounded-lg mb-4"
+            style={{ background: '#00d4aa22', color: '#00d4aa', border: '1px solid #00d4aa55' }}
+          >
+            ✅ {addedCount} {addedCount === 1 ? 'añadida' : 'añadidas'} · última: {lastAdded}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* Tipo */}
@@ -113,15 +147,13 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
             ))}
           </div>
 
-          {/* Descripción */}
           <div>
             <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Descripción</label>
-            <input style={inp} placeholder="Ej: Alquiler, Nómina..."
+            <input ref={descRef} autoFocus style={inp} placeholder="Ej: Alquiler, Nómina..."
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
           </div>
 
-          {/* Importe */}
           <div>
             <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Importe (€)</label>
             <input style={inp} type="number" min="0.01" step="0.01" placeholder="0.00"
@@ -129,7 +161,6 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
               onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
           </div>
 
-          {/* Categoría + Fecha (la fecha solo en transacciones puntuales) */}
           <div className="flex gap-3">
             <div className="flex-1">
               <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Categoría</label>
@@ -189,17 +220,25 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
                 custom={customMonth}
                 onModeChange={setBackfillMode}
                 onCustomChange={setCustomMonth}
+                amount={Number(form.amount)}
               />
             </>
           )}
 
           {error && <p className="text-xs" style={{ color: '#ff4757' }}>⚠️ {error}</p>}
 
-          <button type="submit"
-            className="w-full py-3 rounded-xl font-semibold text-white transition-all hover:opacity-90 mt-1"
-            style={{ background: 'linear-gradient(135deg, #6c63ff, #00d4aa)' }}>
-            Guardar 💾
-          </button>
+          <div className="flex gap-2 mt-1">
+            <button type="submit"
+              className="flex-1 py-3 rounded-xl font-semibold text-white transition-all hover:opacity-90"
+              style={{ background: 'linear-gradient(135deg, #6c63ff, #00d4aa)' }}>
+              Guardar y añadir otra ➕
+            </button>
+            <button type="button" onClick={() => save(false)}
+              className="px-4 py-3 rounded-xl text-sm font-semibold transition-all hover:opacity-90"
+              style={{ background: '#1a1a2e', color: '#e0e0e0', border: '1px solid #2d2d4e' }}>
+              Guardar y cerrar
+            </button>
+          </div>
         </form>
       </div>
     </div>
