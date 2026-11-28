@@ -38,7 +38,13 @@ export type PeriodMode = 'month' | 'payroll' | 'year';
 export interface PeriodConfig {
   mode: PeriodMode;
   payrollDay: number;
+  // Rango del segmentador (opcionales para no romper datos ya guardados)
+  fromYear?: number;
+  fromMonth?: number; // 0-11
+  toYear?: number;
+  toMonth?: number;   // 0-11
 }
+
 
 // Alias para compatibilidad con ChatMessage si lo usas en otro sitio
 export type ChatMessage = Message;

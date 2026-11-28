@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useFinanceStore } from '../store/financeStore';
 import type { Category, TransactionType } from '../types';
+import BackfillSelector, { resolveStartMonth } from './BackfillSelector';
+import type { BackfillMode } from './BackfillSelector';
 
 const CATEGORIES: Category[] = [
   'Comida','Vivienda','Transporte','Ocio','Salud',
@@ -11,17 +13,24 @@ interface Props {
   onClose: () => void;
 }
 
+const todayLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
-  const { addTransaction, addRecurring } = useFinanceStore();
+  const { addTransaction, addRecurringWithBackfill } = useFinanceStore();
   const [form, setForm] = useState({
     description: '',
     amount: '',
     category: 'Otros' as Category,
     type: 'gasto' as TransactionType,
-    date: new Date().toISOString().slice(0, 10),
+    date: todayLocal(),
     isRecurring: false,
     dayOfMonth: new Date().getDate(),
   });
+  const [backfillMode, setBackfillMode] = useState<BackfillMode>('current');
+  const [customMonth, setCustomMonth] = useState('');
   const [error, setError] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -29,26 +38,30 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
     if (!form.description.trim()) return setError('Añade una descripción');
     if (!form.amount || isNaN(Number(form.amount)) || Number(form.amount) <= 0)
       return setError('Importe inválido');
+    if (form.isRecurring && backfillMode === 'custom' && !customMonth)
+      return setError('Elige el mes de inicio');
 
     if (form.isRecurring) {
-      addRecurring({
+      addRecurringWithBackfill(
+        {
+          description: form.description.trim(),
+          amount: Number(form.amount),
+          category: form.category,
+          type: form.type,
+          dayOfMonth: Math.min(Math.max(form.dayOfMonth, 1), 31),
+          active: true,
+        },
+        resolveStartMonth(backfillMode, customMonth)
+      );
+    } else {
+      addTransaction({
         description: form.description.trim(),
         amount: Number(form.amount),
         category: form.category,
         type: form.type,
-        dayOfMonth: form.dayOfMonth,
-        active: true,
-        lastGenerated: new Date().toISOString().slice(0, 7),
+        date: form.date,
       });
     }
-
-    addTransaction({
-      description: form.description.trim(),
-      amount: Number(form.amount),
-      category: form.category,
-      type: form.type,
-      date: form.date,
-    });
 
     onClose();
   };
@@ -75,7 +88,6 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
         style={{ zIndex: 2001, maxHeight: '90vh', overflowY: 'auto' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-white">➕ Nueva Transacción</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-white text-xl leading-none">✕</button>
@@ -103,25 +115,21 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
 
           {/* Descripción */}
           <div>
-            <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
-              Descripción
-            </label>
-            <input style={inp} placeholder="Ej: Mercadona, Nómina..."
+            <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Descripción</label>
+            <input style={inp} placeholder="Ej: Alquiler, Nómina..."
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
           </div>
 
           {/* Importe */}
           <div>
-            <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
-              Importe (€)
-            </label>
+            <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Importe (€)</label>
             <input style={inp} type="number" min="0.01" step="0.01" placeholder="0.00"
               value={form.amount}
               onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
           </div>
 
-          {/* Categoría + Fecha */}
+          {/* Categoría + Fecha (la fecha solo en transacciones puntuales) */}
           <div className="flex gap-3">
             <div className="flex-1">
               <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Categoría</label>
@@ -130,11 +138,13 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
-            <div className="flex-1">
-              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Fecha</label>
-              <input style={inp} type="date" value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
-            </div>
+            {!form.isRecurring && (
+              <div className="flex-1">
+                <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>Fecha</label>
+                <input style={inp} type="date" value={form.date}
+                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+              </div>
+            )}
           </div>
 
           {/* Toggle recurrente */}
@@ -163,16 +173,24 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
             </div>
           </div>
 
-          {/* Día del mes (solo si recurrente) */}
           {form.isRecurring && (
-            <div>
-              <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
-                ¿Qué día del mes se genera? (ej: 27 para nómina)
-              </label>
-              <input style={inp} type="number" min="1" max="31"
-                value={form.dayOfMonth}
-                onChange={(e) => setForm((f) => ({ ...f, dayOfMonth: Number(e.target.value) }))} />
-            </div>
+            <>
+              <div>
+                <label className="text-xs font-medium mb-1 block" style={{ color: '#a0a0b0' }}>
+                  ¿Qué día del mes se genera? (ej: 1 alquiler, 27 nómina)
+                </label>
+                <input style={inp} type="number" min="1" max="31"
+                  value={form.dayOfMonth}
+                  onChange={(e) => setForm((f) => ({ ...f, dayOfMonth: Number(e.target.value) }))} />
+              </div>
+
+              <BackfillSelector
+                mode={backfillMode}
+                custom={customMonth}
+                onModeChange={setBackfillMode}
+                onCustomChange={setCustomMonth}
+              />
+            </>
           )}
 
           {error && <p className="text-xs" style={{ color: '#ff4757' }}>⚠️ {error}</p>}
@@ -180,7 +198,7 @@ const AddTransactionModal: React.FC<Props> = ({ onClose }) => {
           <button type="submit"
             className="w-full py-3 rounded-xl font-semibold text-white transition-all hover:opacity-90 mt-1"
             style={{ background: 'linear-gradient(135deg, #6c63ff, #00d4aa)' }}>
-            Guardar Transacción 💾
+            Guardar 💾
           </button>
         </form>
       </div>

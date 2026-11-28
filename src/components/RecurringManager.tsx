@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useFinanceStore } from '../store/financeStore';
 import type { Category, TransactionType, RecurringItem } from '../types';
+import BackfillSelector, { resolveStartMonth } from './BackfillSelector';
+import type { BackfillMode } from './BackfillSelector';
+
 
 const CATEGORIES: Category[] = [
   'Comida', 'Vivienda', 'Transporte', 'Ocio', 'Salud',
@@ -20,11 +23,13 @@ const emptyForm = {
 };
 
 const RecurringManager: React.FC<Props> = ({ onClose }) => {
-  const { recurringItems, addRecurring, updateRecurring, deleteRecurring } = useFinanceStore();
+  const { recurringItems, addRecurringWithBackfill, updateRecurring, deleteRecurring } = useFinanceStore();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState('');
+  const [backfillMode, setBackfillMode] = useState<BackfillMode>('current');
+  const [customMonth, setCustomMonth] = useState('');
 
   const inp: React.CSSProperties = {
     background: '#0a0a0a',
@@ -66,15 +71,20 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
         dayOfMonth: form.dayOfMonth,
       });
     } else {
-      addRecurring({
+    if (backfillMode === 'custom' && !customMonth) return setError('Elige el mes de inicio');
+    addRecurringWithBackfill(
+        {
         description: form.description.trim(),
         amount: Number(form.amount),
         category: form.category,
         type: form.type,
         dayOfMonth: form.dayOfMonth,
         active: true,
-      });
+        },
+        resolveStartMonth(backfillMode, customMonth)
+    );
     }
+
     setForm(emptyForm);
     setEditingId(null);
     setShowForm(false);
@@ -233,6 +243,14 @@ const RecurringManager: React.FC<Props> = ({ onClose }) => {
             >
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+            {!editingId && (
+            <BackfillSelector
+                mode={backfillMode}
+                custom={customMonth}
+                onModeChange={setBackfillMode}
+                onCustomChange={setCustomMonth}
+            />
+            )}
 
             {error && (
               <p className="text-xs" style={{ color: '#ff4757' }}>⚠️ {error}</p>
