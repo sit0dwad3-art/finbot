@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useFinanceStore } from '../store/financeStore';
 import financeloco from '../assets/financeloco.png';
 import { useGroq } from '../hooks/useGroq';
@@ -11,6 +13,33 @@ const QUICK_QUESTIONS = [
   '💡 Dame ideas para ahorrar',
   '🏆 ¿En qué categoría gasto más?',
 ];
+
+// ── Estilos del Markdown (fuera del componente: no se recrean) ──
+const mdStyles = `
+  .fb-md { font-size: 13px; line-height: 1.5; }
+  .fb-md > *:first-child { margin-top: 0; }
+  .fb-md > *:last-child { margin-bottom: 0; }
+  .fb-md p { margin: 0 0 8px; }
+  .fb-md h1, .fb-md h2, .fb-md h3, .fb-md h4 {
+    font-size: 13px; font-weight: 700; color: #fff; margin: 10px 0 6px;
+  }
+  .fb-md strong { color: #fff; }
+  .fb-md ul, .fb-md ol { margin: 0 0 8px; padding-left: 18px; }
+  .fb-md ul { list-style: disc; }
+  .fb-md ol { list-style: decimal; }
+  .fb-md li { margin-bottom: 3px; }
+  .fb-md hr { border: none; border-top: 1px solid #2d2d4e; margin: 8px 0; }
+  .fb-md code {
+    background: #0a0a0a; padding: 1px 5px; border-radius: 4px; font-size: 12px;
+  }
+  .fb-md .tbl { overflow-x: auto; margin: 0 0 8px; }
+  .fb-md table { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+  .fb-md th, .fb-md td {
+    border: 1px solid #2d2d4e; padding: 4px 6px; text-align: left; vertical-align: top;
+  }
+  .fb-md th { background: #12121f; color: #a0a0b0; font-weight: 600; }
+  .fb-md tr:nth-child(even) td { background: #16162a; }
+`;
 
 const ChatBot: React.FC = () => {
   const { isChatOpen, toggleChat, messages, clearMessages, selectedModel, setSelectedModel } =
@@ -80,6 +109,8 @@ const ChatBot: React.FC = () => {
         pointerEvents: 'none',
       }}
     >
+      <style>{mdStyles}</style>
+
       {/* ── Panel del chat ── */}
       {isChatOpen && (
         <div
@@ -130,6 +161,7 @@ const ChatBot: React.FC = () => {
               <select
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
+                onMouseDown={(e) => e.stopPropagation()}
                 style={{
                   fontSize: '11px', padding: '3px 6px', borderRadius: '6px',
                   background: '#0a0a0a', border: '1px solid #2d2d4e',
@@ -193,7 +225,15 @@ const ChatBot: React.FC = () => {
             )}
 
             {messages.map((msg) => (
-              <div key={msg.id} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: '6px' }}>
+              <div
+                key={msg.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                  alignItems: 'flex-end',
+                  gap: '6px',
+                }}
+              >
                 {msg.role === 'assistant' && (
                   <img
                     src={financeloco}
@@ -204,15 +244,33 @@ const ChatBot: React.FC = () => {
                 <div style={{
                   fontSize: '13px', padding: '10px 14px',
                   borderRadius: msg.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                  maxWidth: '80%',
+                  maxWidth: '88%',
+                  minWidth: 0,
                   background: msg.role === 'user'
                     ? 'linear-gradient(135deg, #6c63ff, #5a52e0)'
                     : '#1a1a2e',
                   color: '#e0e0e0',
                   border: msg.role === 'assistant' ? '1px solid #2d2d4e' : 'none',
-                  lineHeight: '1.5', whiteSpace: 'pre-wrap',
+                  lineHeight: '1.5',
+                  whiteSpace: msg.role === 'user' ? 'pre-wrap' : 'normal',
+                  wordBreak: 'break-word',
                 }}>
-                  {msg.content}
+                  {msg.role === 'assistant' ? (
+                    <div className="fb-md">
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          table: ({ children }) => (
+                            <div className="tbl"><table>{children}</table></div>
+                          ),
+                        }}
+                      >
+                        {msg.content}
+                      </ReactMarkdown>
+                    </div>
+                  ) : (
+                    msg.content
+                  )}
                 </div>
               </div>
             ))}
@@ -262,6 +320,7 @@ const ChatBot: React.FC = () => {
               }}
             >➤</button>
           </div>
+
           {/* Contador de tokens */}
           <div style={{ padding: '0 16px 8px', fontSize: '10px', color: '#6b6b80', textAlign: 'right' }}>
             🔢 Último: {lastTokens} tokens · Sesión: {sessionTokens}

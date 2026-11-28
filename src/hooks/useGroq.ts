@@ -116,6 +116,7 @@ REGLAS:
 - El mes actual está incompleto: no lo compares como si estuviera cerrado.
 - Para proyecciones y escenarios hipotéticos, explica tus supuestos y da 2-3 opciones con pros y contras.
 - Inversión: ofrece escenarios educativos, no asesoramiento personalizado. Menciona siempre el riesgo.
+- Formato: usa listas cortas con viñetas y **negrita** para las cifras clave. Evita las tablas salvo que el usuario las pida. Máximo 5 viñetas.
 - Datos de mercado (oro, bitcoin...): usa únicamente la sección "MERCADO" si existe. Si no existe, di que no tienes datos en tiempo real. Nunca inventes precios.
 - Sé breve: máximo ~150 palabras salvo que pidan detalle.`;
 
